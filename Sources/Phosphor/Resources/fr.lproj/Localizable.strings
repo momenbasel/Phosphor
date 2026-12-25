@@ -98,3 +98,10 @@
 "Scanning Camera Roll from device..." = "Analyse de la pellicule de l’appareil...";
 "Open a backup for previews and file sizes. Device originals download only on extraction." = "Ouvrez une sauvegarde pour voir les aperçus et les tailles. Les originaux ne sont téléchargés qu’à l’extraction.";
 "Create a backup first, or switch to 'From Device' to browse photos directly." = "Créez une sauvegarde ou choisissez « De l’appareil » pour voir les photos.";
+
+"Continue with placeholders for missing attachments" = "Continuer en signalant les pièces jointes manquantes";
+"Incomplete PDF Export" = "Exportation PDF incomplète";
+"Missing attachment" = "Pièce jointe manquante";
+"Incomplete PDF. Missing attachments are marked below." = "PDF incomplet. Les pièces jointes manquantes sont signalées ci-dessous.";
+"Missing attachments (%lld) are marked in the PDF. Available originals were copied." = "Les pièces jointes manquantes (%lld) sont signalées dans le PDF. Les originaux disponibles ont été copiés.";
+"Attachment details are missing or have changed. Reload the backup and try again." = "Les informations sur les pièces jointes sont manquantes ou ont changé. Rechargez la sauvegarde et réessayez.";

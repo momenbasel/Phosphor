@@ -187,3 +187,10 @@
 "Scanning Camera Roll from device..." = "Scanning Camera Roll from device...";
 "Open a backup for previews and file sizes. Device originals download only on extraction." = "Open a backup for previews and file sizes. Device originals download only on extraction.";
 "Create a backup first, or switch to 'From Device' to browse photos directly." = "Create a backup first, or switch to 'From Device' to browse photos directly.";
+
+"Continue with placeholders for missing attachments" = "Continue with placeholders for missing attachments";
+"Incomplete PDF Export" = "Incomplete PDF Export";
+"Missing attachment" = "Missing attachment";
+"Incomplete PDF. Missing attachments are marked below." = "Incomplete PDF. Missing attachments are marked below.";
+"Missing attachments (%lld) are marked in the PDF. Available originals were copied." = "Missing attachments (%lld) are marked in the PDF. Available originals were copied.";
+"Attachment details are missing or have changed. Reload the backup and try again." = "Attachment details are missing or have changed. Reload the backup and try again.";

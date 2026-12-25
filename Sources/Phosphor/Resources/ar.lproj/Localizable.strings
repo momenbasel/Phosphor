@@ -153,3 +153,10 @@
 "Scanning Camera Roll from device..." = "جارٍ فحص ألبوم الكاميرا على الجهاز...";
 "Open a backup for previews and file sizes. Device originals download only on extraction." = "افتح نسخة احتياطية لعرض المعاينات وأحجام الملفات. تُنزّل الملفات الأصلية من الجهاز عند الاستخراج فقط.";
 "Create a backup first, or switch to 'From Device' to browse photos directly." = "أنشئ نسخة احتياطية أولاً أو اختر «من الجهاز» لتصفح الصور مباشرةً.";
+
+"Continue with placeholders for missing attachments" = "متابعة مع وضع علامات مكان المرفقات المفقودة";
+"Incomplete PDF Export" = "تصدير PDF غير مكتمل";
+"Missing attachment" = "مرفق مفقود";
+"Incomplete PDF. Missing attachments are marked below." = "ملف PDF غير مكتمل. المرفقات المفقودة موضحة أدناه.";
+"Missing attachments (%lld) are marked in the PDF. Available originals were copied." = "تم تمييز المرفقات المفقودة (%lld) في ملف PDF ونسخ الملفات الأصلية المتاحة.";
+"Attachment details are missing or have changed. Reload the backup and try again." = "تفاصيل المرفقات مفقودة أو تغيرت. أعد تحميل النسخة الاحتياطية وحاول مرة أخرى.";

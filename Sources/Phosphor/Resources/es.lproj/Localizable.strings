@@ -123,3 +123,10 @@
 "Scanning Camera Roll from device..." = "Buscando en el carrete del dispositivo...";
 "Open a backup for previews and file sizes. Device originals download only on extraction." = "Abre una copia para ver miniaturas y tamaños. Los originales solo se descargan al extraerlos.";
 "Create a backup first, or switch to 'From Device' to browse photos directly." = "Crea una copia o cambia a «Del dispositivo» para ver las fotos.";
+
+"Continue with placeholders for missing attachments" = "Continuar con marcadores para los archivos adjuntos que faltan";
+"Incomplete PDF Export" = "Exportación a PDF incompleta";
+"Missing attachment" = "Archivo adjunto ausente";
+"Incomplete PDF. Missing attachments are marked below." = "El PDF está incompleto. Los archivos adjuntos que faltan se indican a continuación.";
+"Missing attachments (%lld) are marked in the PDF. Available originals were copied." = "Los archivos adjuntos que faltan (%lld) están marcados en el PDF. Se han copiado los originales disponibles.";
+"Attachment details are missing or have changed. Reload the backup and try again." = "Faltan datos de los archivos adjuntos o han cambiado. Vuelve a cargar la copia de seguridad e inténtalo de nuevo.";

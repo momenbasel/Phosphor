@@ -7,9 +7,12 @@ import CommonCrypto
 /// Its SHA-1 hash in Manifest.db is the famous "3d0d7e5fb2ce288813306e4d4636395e047a3d28".
 enum MessageExportError: LocalizedError {
     case attachmentUnavailable(String)
+    case attachmentDetailsChanged
 
     var errorDescription: String? {
         switch self {
+        case .attachmentDetailsChanged:
+            return String(localized: "Attachment details are missing or have changed. Reload the backup and try again.")
         case .attachmentUnavailable(let filename):
             return "Could not read requested attachment: \(filename)"
         }
@@ -463,17 +466,7 @@ final class MessageExporter {
         if let cached = attachmentDiskPathCache[filename] { return cached }
         if missingAttachmentDiskPaths.contains(filename) { return nil }
 
-        // sms.db stores attachment filenames as device-absolute paths beginning
-        // with `~/Library/SMS/Attachments/...`. The backup keeps them under the
-        // MediaDomain with relativePath stripped of the leading tilde.
-        var relative = filename
-        if relative.hasPrefix("~/") { relative.removeFirst(2) }
-        if relative.hasPrefix("/var/mobile/") { relative.removeFirst("/var/mobile/".count) }
-        if relative.hasPrefix("/private/var/mobile/") { relative.removeFirst("/private/var/mobile/".count) }
-
-        // SHA-1 of "MediaDomain-<relative>" is the on-disk filename.
-        let domainKey = "MediaDomain-\(relative)"
-        let hash = MessageExporter.sha1Hex(domainKey)
+        let hash = Self.attachmentHash(filename)
         if let candidate = MessageExporter.readablePath(
             forHash: hash,
             backupPath: backupPath,
@@ -484,6 +477,43 @@ final class MessageExporter {
         }
         missingAttachmentDiskPaths.insert(filename)
         return nil
+    }
+
+    private static func attachmentHash(_ filename: String) -> String {
+        // sms.db stores attachment filenames as device-absolute paths beginning
+        // with `~/Library/SMS/Attachments/...`. The backup keeps them under the
+        // MediaDomain with relativePath stripped of the leading tilde.
+        var relative = filename
+        if relative.hasPrefix("~/") { relative.removeFirst(2) }
+        if relative.hasPrefix("/var/mobile/") { relative.removeFirst("/var/mobile/".count) }
+        if relative.hasPrefix("/private/var/mobile/") { relative.removeFirst("/private/var/mobile/".count) }
+
+        // SHA-1 of "MediaDomain-<relative>" is the on-disk filename.
+        let domainKey = "MediaDomain-\(relative)"
+        return sha1Hex(domainKey)
+    }
+
+    private func checkedAttachmentPath(filename: String) throws -> String? {
+        guard let backupPath else { throw MessageExportError.attachmentUnavailable(filename) }
+        let hash = Self.attachmentHash(filename)
+        let folder = "\(backupPath)/\(hash.prefix(2))"
+        let path = "\(folder)/\(hash)"
+        let fm = FileManager.default
+        do {
+            guard try fm.attributesOfItem(atPath: folder)[.type] as? FileAttributeType == .typeDirectory,
+                  try fm.attributesOfItem(atPath: path)[.type] as? FileAttributeType == .typeRegular else {
+                throw MessageExportError.attachmentUnavailable(filename)
+            }
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            _ = try fm.attributesOfItem(atPath: db.path)
+            _ = try fm.attributesOfItem(atPath: backupPath)
+            return nil
+        }
+        guard let manifest = unlockedManifest else { return path }
+        guard let entry = manifest.entry(withFileID: hash), entry.isFile else {
+            throw MessageExportError.attachmentUnavailable(filename)
+        }
+        return try manifest.readablePath(for: entry)
     }
 
     /// SHA-1 implementation used to derive backup filenames. Uses CommonCrypto.
@@ -564,8 +594,9 @@ final class MessageExporter {
         messages: [Message],
         to parentDirectory: String,
         options: MessageExportOptions = MessageExportOptions(),
+        allowMissingAttachments: Bool = false,
         cancellationCheck: (() throws -> Void)? = nil
-    ) throws -> MessageExportBundleWriter.Result {
+    ) throws -> (directory: URL, missingAttachmentCount: Int) {
         let fileManager = FileManager.default
         var bundleOptions = options
         bundleOptions.includeAttachments = true
@@ -573,7 +604,19 @@ final class MessageExporter {
         let directoryName = (pdfFilename as NSString).deletingPathExtension
         let filteredMessages = bundleOptions.apply(to: messages)
 
-        return try MessageExportBundleWriter.write(
+        try cancellationCheck?()
+        let currentRows = try attachmentsByMessage(messageIds: filteredMessages.map(\.id))
+        for message in filteredMessages {
+            let rows = currentRows[message.id] ?? []
+            guard (!message.hasAttachment || !rows.isEmpty),
+                  Set(rows.filter { !$0.isPluginPayload }) == Set(message.attachments) else {
+                throw MessageExportError.attachmentDetailsChanged
+            }
+        }
+
+        var missingAttachmentCount = 0
+        let recordMissing: (() -> Void)? = allowMissingAttachments ? { missingAttachmentCount += 1 } : nil
+        let result = try MessageExportBundleWriter.write(
             in: URL(fileURLWithPath: parentDirectory, isDirectory: true),
             directoryName: directoryName
         ) { conversationDirectory in
@@ -583,6 +626,7 @@ final class MessageExporter {
                 messages: filteredMessages,
                 attachmentDirectory: attachmentsDirectory,
                 includeAttachments: true,
+                allowMissing: allowMissingAttachments,
                 cancellationCheck: cancellationCheck
             )
             if attachmentMap.isEmpty {
@@ -596,10 +640,13 @@ final class MessageExporter {
                 to: conversationDirectory.appendingPathComponent(pdfFilename).path,
                 options: bundleOptions,
                 attachmentMap: attachmentMap,
+                onMissingPDFAttachment: recordMissing,
                 cancellationCheck: cancellationCheck
             )
+            try cancellationCheck?()
             return 1
         }
+        return (result.directory, missingAttachmentCount)
     }
 
     /// Export all conversations.
@@ -693,6 +740,7 @@ final class MessageExporter {
         to path: String,
         options: MessageExportOptions = MessageExportOptions(),
         attachmentMap providedAttachmentMap: [String: String]? = nil,
+        onMissingPDFAttachment: (() -> Void)? = nil,
         cancellationCheck: (() throws -> Void)? = nil
     ) throws {
         let finalTranscriptURL = URL(fileURLWithPath: path)
@@ -718,7 +766,15 @@ final class MessageExporter {
             case .txt:
                 try exportPlainText(messages: messages, chatTitle: chatTitle, to: stagedTranscriptURL.path, cancellationCheck: cancellationCheck)
             case .pdf:
-                try exportPDF(messages: messages, chatTitle: chatTitle, to: stagedTranscriptURL.path, includeAttachments: options.includeAttachments, cancellationCheck: cancellationCheck)
+                try exportPDF(
+                    messages: messages,
+                    chatTitle: chatTitle,
+                    to: stagedTranscriptURL.path,
+                    includeAttachments: options.includeAttachments,
+                    attachmentMap: attachmentMap,
+                    onMissing: onMissingPDFAttachment,
+                    cancellationCheck: cancellationCheck
+                )
             case .html:
                 try exportHTML(
                     messages: messages,
@@ -796,32 +852,34 @@ final class MessageExporter {
         }
     }
 
-    private func exportPDF(messages: [Message], chatTitle: String, to path: String, includeAttachments: Bool = true, cancellationCheck: (() throws -> Void)? = nil) throws {
+    private func exportPDF(
+        messages: [Message],
+        chatTitle: String,
+        to path: String,
+        includeAttachments: Bool,
+        attachmentMap: [String: String],
+        onMissing: (() -> Void)?,
+        cancellationCheck: (() throws -> Void)?
+    ) throws {
         // GUIDs come from the untrusted sms.db; a corrupted or merged backup can
         // repeat one. Keep the first occurrence instead of trapping on duplicates.
         let messagesByGuid = Dictionary(messages.map { ($0.guid, $0) }, uniquingKeysWith: { first, _ in first })
 
-        func replyTargetGuid(for message: Message) -> String? {
-            let candidates = [message.replyToGuid, message.threadOriginatorGuid]
-            for raw in candidates.compactMap({ $0 }) {
-                let target = Self.stripReactionGuidPrefix(raw)
-                if !target.isEmpty && target != message.guid { return target }
-            }
-            return nil
-        }
-
         func replyPreview(for message: Message) -> String? {
-            guard let targetGuid = replyTargetGuid(for: message) else { return nil }
+            guard let raw = message.threadOriginatorGuid?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+            let targetGuid = Self.stripReactionGuidPrefix(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !targetGuid.isEmpty, targetGuid != message.guid,
+                  let target = messagesByGuid[targetGuid] else { return nil }
             let part = message.threadOriginatorPart.map { " part \($0)" } ?? ""
-            guard let target = messagesByGuid[targetGuid] else {
-                return "original message\(part)"
-            }
             var preview = target.displayText.replacingOccurrences(of: "\n", with: " ")
             if preview.count > 90 { preview = String(preview.prefix(90)) + "…" }
             return "\(target.senderLabel): \(preview)\(part)"
         }
 
-        let entries = messages.map { msg -> PDFTranscriptWriter.Entry in
+        let folder = URL(fileURLWithPath: path).deletingLastPathComponent()
+        var incomplete = false
+        let entries = try messages.map { msg -> PDFTranscriptWriter.Entry in
+            try cancellationCheck?()
             let visibleAttachments = includeAttachments ? msg.attachments.filter { !$0.isPluginPayload } : []
             let body: String
             if msg.text?.isEmpty == false {
@@ -835,16 +893,21 @@ final class MessageExporter {
             }
             let reactionBadges = msg.reactions.map { $0.type.emoji }
             var renderedImageCount = 0
-            let pdfAttachments = visibleAttachments.map { attachment in
+            let pdfAttachments = try visibleAttachments.map { attachment in
+                guard let filename = attachment.filename, let stagedPath = attachmentMap[filename] else {
+                    guard let onMissing else { throw MessageExportError.attachmentUnavailable(attachment.displayName) }
+                    onMissing()
+                    incomplete = true
+                    let label = String(localized: "Missing attachment")
+                    return PDFTranscriptWriter.Attachment(summary: "\(label) • \(attachment.displayName)")
+                }
                 var parts: [String] = [attachment.displayName]
                 if let mime = attachment.mimeType, !mime.isEmpty { parts.append(mime) }
                 if attachment.totalBytes > 0 { parts.append(ByteCountFormatter.string(fromByteCount: Int64(attachment.totalBytes), countStyle: .file)) }
                 var imagePath: String?
-                if attachment.isImage,
-                   renderedImageCount < 3,
-                   let filename = attachment.filename {
-                    imagePath = resolveAttachmentDiskPath(filename: filename)
-                    if imagePath != nil { renderedImageCount += 1 }
+                if attachment.isImage, renderedImageCount < 3 {
+                    imagePath = folder.appendingPathComponent(stagedPath).path
+                    renderedImageCount += 1
                 }
                 return PDFTranscriptWriter.Attachment(
                     summary: parts.joined(separator: " • "),
@@ -871,9 +934,11 @@ final class MessageExporter {
             )
         }
 
+        let count = messages.count == 1 ? "1 message" : "\(messages.count) messages"
         try PDFTranscriptWriter.write(
             title: chatTitle,
-            subtitle: "Exported by Phosphor • \(Date().shortString) • \(messages.count) messages",
+            subtitle: "Exported by Phosphor • \(Date().shortString) • \(count)",
+            warning: incomplete ? String(localized: "Incomplete PDF. Missing attachments are marked below.") : nil,
             entries: entries,
             to: path,
             cancellationCheck: cancellationCheck
@@ -904,11 +969,13 @@ final class MessageExporter {
         messages: [Message],
         attachmentDirectory: URL,
         includeAttachments: Bool,
+        allowMissing: Bool = false,
         cancellationCheck: (() throws -> Void)? = nil
     ) throws -> [String: String] {
         let items = try originalAttachmentItems(
             messages: messages,
             includeAttachments: includeAttachments,
+            allowMissing: allowMissing,
             cancellationCheck: cancellationCheck
         )
         return try MessageAttachmentExporter.export(
@@ -921,6 +988,7 @@ final class MessageExporter {
     private func originalAttachmentItems(
         messages: [Message],
         includeAttachments: Bool,
+        allowMissing: Bool = false,
         cancellationCheck: (() throws -> Void)? = nil
     ) throws -> [MessageAttachmentExporter.Item] {
         guard includeAttachments else { return [] }
@@ -929,12 +997,15 @@ final class MessageExporter {
         for message in messages {
             try cancellationCheck?()
             for attachment in message.attachments where !attachment.isPluginPayload {
+                try cancellationCheck?()
                 guard let filename = attachment.filename, !filename.isEmpty else {
-                    throw MessageExportError.attachmentUnavailable(attachment.displayName)
+                    guard allowMissing else { throw MessageExportError.attachmentUnavailable(attachment.displayName) }
+                    continue
                 }
                 guard seenFilenames.insert(filename).inserted else { continue }
-                guard let sourcePath = resolveAttachmentDiskPath(filename: filename) else {
-                    throw MessageExportError.attachmentUnavailable(filename)
+                guard let sourcePath = try checkedAttachmentPath(filename: filename) else {
+                    guard allowMissing else { throw MessageExportError.attachmentUnavailable(filename) }
+                    continue
                 }
                 items.append(.init(
                     key: filename,

@@ -89,6 +89,7 @@ struct MessageExportResult: Identifiable {
     let id = UUID()
     let url: URL
     let summary: String
+    var incomplete = false
 }
 
 /// Drives message browsing and export UI.
@@ -246,7 +247,8 @@ final class MessageViewModel: ObservableObject {
         dateFilter: MessageDateFilter = .all,
         customStart: Date = Date(),
         customEnd: Date = Date(),
-        visibleMessages: [Message]? = nil
+        visibleMessages: [Message]? = nil,
+        allowMissingAttachments: Bool = false
     ) {
         guard let chat = selectedChat, let backupPath else { return }
         let range = dateFilter.range(customStart: customStart, customEnd: customEnd)
@@ -279,6 +281,7 @@ final class MessageViewModel: ObservableObject {
                     messages: baseMessages,
                     to: parentDirectory,
                     options: options,
+                    allowMissingAttachments: allowMissingAttachments,
                     cancellationCheck: {
                         try Task.checkCancellation()
                     }
@@ -288,10 +291,11 @@ final class MessageViewModel: ObservableObject {
                     self.isExporting = false
                     self.exportOperationID = nil
                     self.exportProgress = 1
-                    self.exportResult = MessageExportResult(
-                        url: result.directory,
-                        summary: "Exported \(exportedMessageCount) messages as a PDF bundle with attachments"
-                    )
+                    let incomplete = result.missingAttachmentCount > 0
+                    let summary = incomplete
+                        ? String(localized: "Missing attachments (\(result.missingAttachmentCount)) are marked in the PDF. Available originals were copied.")
+                        : "Exported \(exportedMessageCount) messages as a PDF bundle with attachments"
+                    self.exportResult = MessageExportResult(url: result.directory, summary: summary, incomplete: incomplete)
                 }
             } catch is CancellationError {
                 await MainActor.run { [weak self] in
@@ -341,9 +345,10 @@ final class MessageViewModel: ObservableObject {
                 }
                 let filtered = options.apply(to: baseMessages)
                 try Task.checkCancellation()
-                try exporter.exportMessages(filtered, chatTitle: chat.title, format: format, to: normalisedPath, options: options) {
-                    try Task.checkCancellation()
-                }
+                try exporter.exportMessages(
+                    filtered, chatTitle: chat.title, format: format, to: normalisedPath, options: options,
+                    cancellationCheck: { try Task.checkCancellation() }
+                )
                 await MainActor.run { [weak self] in
                     guard let self, self.exportOperationID == exportID, self.backupPath == backupPath else { return }
                     self.isExporting = false
@@ -498,13 +503,11 @@ final class MessageViewModel: ObservableObject {
         }
     }
 
-    func revealLastExport() {
-        guard let url = exportResult?.url else { return }
+    func revealExport(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
-    func openLastExport() {
-        guard let url = exportResult?.url else { return }
+    func openExport(_ url: URL) {
         NSWorkspace.shared.open(url)
     }
 

@@ -187,3 +187,10 @@
 "Scanning Camera Roll from device..." = "Ieškoma įrenginio albume...";
 "Open a backup for previews and file sizes. Device originals download only on extraction." = "Atverkite kopiją peržiūroms ir failų dydžiams matyti. Originalai iš įrenginio siunčiami tik išskleidžiant.";
 "Create a backup first, or switch to 'From Device' to browse photos directly." = "Sukurkite kopiją arba pasirinkite „Iš įrenginio“.";
+
+"Continue with placeholders for missing attachments" = "Tęsti pažymint trūkstamus priedus";
+"Incomplete PDF Export" = "Eksportuotas ne visas PDF failas";
+"Missing attachment" = "Trūksta priedo";
+"Incomplete PDF. Missing attachments are marked below." = "PDF failas neišsamus. Trūkstami priedai pažymėti toliau.";
+"Missing attachments (%lld) are marked in the PDF. Available originals were copied." = "Trūkstami priedai (%lld) pažymėti PDF faile. Rasti originalai nukopijuoti.";
+"Attachment details are missing or have changed. Reload the backup and try again." = "Priedų duomenų trūksta arba jie pasikeitė. Įkelkite atsarginę kopiją iš naujo ir bandykite dar kartą.";

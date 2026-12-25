@@ -87,7 +87,9 @@ Apple's Finder integration is all-or-nothing. Proprietary tools like iMazing cos
 - Browse all iMessage and SMS conversations from backups
 - View messages in a native chat-bubble interface
 - Search across all messages
-- Export conversations to **CSV**, **HTML**, **Plain Text**, or **JSON**
+- Export conversations to **CSV**, **HTML**, **Plain Text**, **PDF**, **MBOX**, or **JSON**
+- Single-conversation PDF exports require every original by default. If a backup is missing files, select **Continue with placeholders for missing attachments** in the folder picker. The PDF flags missing files, and the folder includes every available original. Read and copy errors still stop the export.
+- PDF quotes appear only when explicit thread metadata points to a different message in the export. JSON preserves the original identifiers, including reply-only records from older backups.
 - Export all conversations at once
 - HTML export styled like native iMessage (blue/gray bubbles)
 

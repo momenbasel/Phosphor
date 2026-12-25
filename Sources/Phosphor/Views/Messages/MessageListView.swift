@@ -40,10 +40,10 @@ struct MessageListView: View {
         }
         .alert(item: $messageVM.exportResult) { result in
             Alert(
-                title: Text("Export Complete"),
+                title: result.incomplete ? Text("Incomplete PDF Export") : Text("Export Complete"),
                 message: Text(result.summary),
-                primaryButton: .default(Text("Reveal in Finder")) { messageVM.revealLastExport() },
-                secondaryButton: .default(Text("Open")) { messageVM.openLastExport() }
+                primaryButton: .default(Text("Reveal in Finder")) { messageVM.revealExport(result.url) },
+                secondaryButton: .default(Text("Open")) { messageVM.openExport(result.url) }
             )
         }
     }
@@ -475,6 +475,14 @@ struct MessageListView: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.prompt = "Create PDF Bundle"
+        let allowMissing = NSButton(
+            checkboxWithTitle: String(localized: "Continue with placeholders for missing attachments"),
+            target: nil, action: nil
+        )
+        allowMissing.state = .off
+        allowMissing.sizeToFit()
+        panel.accessoryView = allowMissing
+        panel.isAccessoryViewDisclosed = true
         panel.message = "Choose where Phosphor should create a folder containing this conversation PDF and its original attachments."
 
         if panel.runModal() == .OK, let url = panel.url {
@@ -483,7 +491,8 @@ struct MessageListView: View {
                 dateFilter: dateFilter,
                 customStart: customStartDate,
                 customEnd: customEndDate,
-                visibleMessages: displayedMessages
+                visibleMessages: displayedMessages,
+                allowMissingAttachments: allowMissing.state == .on
             )
         }
     }

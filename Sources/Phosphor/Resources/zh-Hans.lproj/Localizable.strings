@@ -329,3 +329,10 @@
 "Scanning Camera Roll from device..." = "正在扫描设备上的相机胶卷…";
 "Open a backup for previews and file sizes. Device originals download only on extraction." = "打开备份即可查看预览和文件大小。仅在提取时下载设备原件。";
 "Create a backup first, or switch to 'From Device' to browse photos directly." = "请先创建备份，或切换至“从设备”直接浏览照片。";
+
+"Continue with placeholders for missing attachments" = "使用占位符标记缺失的附件并继续";
+"Incomplete PDF Export" = "PDF 导出不完整";
+"Missing attachment" = "附件缺失";
+"Incomplete PDF. Missing attachments are marked below." = "PDF 不完整。下方已标记缺失的附件。";
+"Missing attachments (%lld) are marked in the PDF. Available originals were copied." = "PDF 中已标记缺失的附件（%lld 个）。已拷贝可用的原件。";
+"Attachment details are missing or have changed. Reload the backup and try again." = "附件信息缺失或已更改。请重新载入备份后再试。";

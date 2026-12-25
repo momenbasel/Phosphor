@@ -98,3 +98,10 @@
 "Scanning Camera Roll from device..." = "デバイスのカメラロールをスキャン中...";
 "Open a backup for previews and file sizes. Device originals download only on extraction." = "プレビューとサイズを確認するにはバックアップを開いてください。元のファイルは抽出時にのみ転送されます。";
 "Create a backup first, or switch to 'From Device' to browse photos directly." = "バックアップを作成するか、「デバイスから」に切り替えてください。";
+
+"Continue with placeholders for missing attachments" = "見つからない添付ファイルをプレースホルダで示して続ける";
+"Incomplete PDF Export" = "PDF 書き出しは一部未完了です";
+"Missing attachment" = "添付ファイルなし";
+"Incomplete PDF. Missing attachments are marked below." = "この PDF は不完全です。見つからない添付ファイルには以下で印が付いています。";
+"Missing attachments (%lld) are marked in the PDF. Available originals were copied." = "見つからない添付ファイル（%lld 件）を PDF に明記しました。利用できるオリジナルはコピーしました。";
+"Attachment details are missing or have changed. Reload the backup and try again." = "添付ファイルの情報がないか、変更されています。バックアップを再読み込みしてからやり直してください。";

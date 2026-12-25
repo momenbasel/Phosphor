@@ -32,12 +32,18 @@ enum PDFTranscriptWriter {
     static func write(
         title: String,
         subtitle: String,
+        warning: String? = nil,
         entries: [Entry],
         to path: String,
         cancellationCheck: (() throws -> Void)? = nil
     ) throws {
         let outputURL = URL(fileURLWithPath: path)
-        try? FileManager.default.removeItem(at: outputURL)
+        if FileManager.default.fileExists(atPath: path) {
+            guard try FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType == .typeRegular else {
+                throw CocoaError(.fileWriteInvalidFileName)
+            }
+            try FileManager.default.removeItem(at: outputURL)
+        }
 
         guard let consumer = CGDataConsumer(url: outputURL as CFURL) else {
             throw NSError(domain: "Phosphor", code: 500, userInfo: [NSLocalizedDescriptionKey: "Could not create PDF output file"])
@@ -104,6 +110,15 @@ enum PDFTranscriptWriter {
             let metaHeight = measuredHeight(metaText, width: contentWidth)
             draw(metaText, in: CGRect(x: margin, y: y, width: contentWidth, height: metaHeight), context: context, pageHeight: pageHeight)
             y += metaHeight + 18
+            if let warning {
+                let text = attributed(warning, font: .systemFont(ofSize: 11, weight: .semibold),
+                                      color: NSColor(calibratedRed: 0.43, green: 0.21, blue: 0.02, alpha: 1), alignment: .center)
+                let height = measuredHeight(text, width: contentWidth - 24)
+                drawRoundedRect(x: margin, topY: y, width: contentWidth, height: height + 16, radius: 8,
+                                fill: NSColor(calibratedRed: 1, green: 0.92, blue: 0.78, alpha: 1).cgColor)
+                draw(text, in: CGRect(x: margin + 12, y: y + 8, width: contentWidth - 24, height: height), context: context, pageHeight: pageHeight)
+                y += height + 28
+            }
         }
 
         func drawTimestampIfNeeded(for entry: Entry) {
@@ -261,23 +276,19 @@ enum PDFTranscriptWriter {
                                cards: [BubbleCard],
                                bodyText: NSAttributedString,
                                bodyHeight: CGFloat,
-                               bodyOffset: Int,
-                               includeCards: Bool) -> Int {
-            let cardHeight = includeCards ? cards.reduce(CGFloat(0)) { $0 + $1.height } + CGFloat(max(cards.count - 1, 0)) * componentGap : 0
-            let contentGap = includeCards && !cards.isEmpty && bodyText.length > 0 ? componentGap : 0
+                               showReactions: Bool) -> Int {
+            let cardHeight = cards.reduce(CGFloat(0)) { $0 + $1.height } + CGFloat(max(cards.count - 1, 0)) * componentGap
+            let contentGap = !cards.isEmpty && bodyText.length > 0 ? componentGap : 0
             let bubbleHeight = bubblePaddingY + cardHeight + contentGap + bodyHeight + bubblePaddingY
             let bubbleTopY = y
             drawRoundedRect(x: bubbleX, topY: bubbleTopY, width: bubbleWidth, height: bubbleHeight, radius: bubbleRadius, fill: entry.isFromMe ? outgoingBubbleColor : incomingBubbleColor)
 
             var innerY = bubbleTopY + bubblePaddingY
-            if includeCards {
-                for card in cards {
-                    drawCard(card, x: bubbleX + bubblePaddingX, topY: innerY, width: textWidth)
-                    innerY += card.height + componentGap
-                }
-                if !cards.isEmpty { innerY -= componentGap }
-                if !cards.isEmpty && bodyText.length > 0 { innerY += contentGap }
+            for card in cards {
+                drawCard(card, x: bubbleX + bubblePaddingX, topY: innerY, width: textWidth)
+                innerY += card.height + componentGap
             }
+            if !cards.isEmpty { innerY += contentGap - componentGap }
 
             let visible = draw(
                 bodyText,
@@ -286,7 +297,7 @@ enum PDFTranscriptWriter {
                 pageHeight: pageHeight
             )
 
-            if bodyOffset == 0 {
+            if showReactions {
                 drawReactionBadge(entry, bubbleX: bubbleX, bubbleTopY: bubbleTopY, bubbleWidth: bubbleWidth)
             }
             y += bubbleHeight + 3
@@ -313,63 +324,77 @@ enum PDFTranscriptWriter {
                                   font: .systemFont(ofSize: 11.5),
                                   color: textColor)
             let preferredBodyWidth = measuredSize(text, width: maxTextWidth).width
-            let preferredCardWidth = bubbleCards.reduce(CGFloat(0)) { max($0, measuredSize($1.text, width: maxTextWidth).width + 20) }
+            let preferredCardWidth = bubbleCards.reduce(CGFloat(0)) { width, card in
+                card.image == nil ? max(width, measuredSize(card.text, width: maxTextWidth).width + 20) : maxTextWidth
+            }
             let textWidth = min(maxTextWidth, max(86, ceil(max(preferredBodyWidth, preferredCardWidth))))
             let bubbleWidth = textWidth + (bubblePaddingX * 2)
             let bubbleX = entry.isFromMe ? margin + contentWidth - bubbleWidth : margin
 
             var offset = 0
-            var includeCards = true
+            var cardIndex = 0
             repeat {
                 try cancellationCheck?()
-                let remaining = text.attributedSubstring(from: NSRange(location: offset, length: text.length - offset))
-                let cardHeight = includeCards ? bubbleCards.reduce(CGFloat(0)) { $0 + $1.height } + CGFloat(max(bubbleCards.count - 1, 0)) * componentGap : 0
-                let cardsAndPadding = bubblePaddingY + cardHeight + (includeCards && !bubbleCards.isEmpty && remaining.length > 0 ? componentGap : 0) + bubblePaddingY
-
-                var availableBodyHeight = pageBottom - y - cardsAndPadding
-                if availableBodyHeight < 24 {
-                    endPage()
-                    beginPage()
-                    availableBodyHeight = pageBottom - y - cardsAndPadding
+                let firstCard = cardIndex
+                let reservedHeight = 2 * bubblePaddingY + componentGap + 24
+                if cardIndex < bubbleCards.count {
+                    ensureSpace(bubbleCards[cardIndex].height + reservedHeight)
                 }
-
-                let remainingHeight = measuredHeight(remaining, width: textWidth)
-                let segmentBodyHeight = min(remainingHeight, availableBodyHeight)
-                ensureSpace(cardsAndPadding + segmentBodyHeight)
+                let cardLimit = pageBottom - y - reservedHeight
+                var cardHeight: CGFloat = 0
+                while cardIndex < bubbleCards.count {
+                    let next = cardHeight + (cardIndex == firstCard ? 0 : componentGap) + bubbleCards[cardIndex].height
+                    if next > cardLimit { break }
+                    cardHeight = next
+                    cardIndex += 1
+                }
+                let moreCards = cardIndex < bubbleCards.count
+                guard !moreCards || cardIndex > firstCard else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                let remaining = text.attributedSubstring(from: NSRange(location: offset, length: moreCards ? 0 : text.length - offset))
+                let gap = cardIndex > firstCard && remaining.length > 0 ? componentGap : 0
+                let cardsAndPadding = 2 * bubblePaddingY + cardHeight + gap
+                ensureSpace(cardsAndPadding + 24)
+                let segmentBodyHeight = min(measuredHeight(remaining, width: textWidth), pageBottom - y - cardsAndPadding)
                 let visible = drawBubbleSegment(
                     entry: entry,
                     bubbleX: bubbleX,
                     bubbleWidth: bubbleWidth,
                     textWidth: textWidth,
-                    cards: bubbleCards,
+                    cards: Array(bubbleCards[firstCard..<cardIndex]),
                     bodyText: remaining,
                     bodyHeight: segmentBodyHeight,
-                    bodyOffset: offset,
-                    includeCards: includeCards
+                    showReactions: offset == 0 && firstCard == 0
                 )
-                if visible <= 0 { break }
+                guard remaining.length == 0 || visible > 0 else { throw CocoaError(.fileWriteUnknown) }
                 offset += visible
-                includeCards = false
-                if offset < text.length {
+                if moreCards || offset < text.length {
                     endPage()
                     beginPage()
                 }
-            } while offset < text.length
+            } while cardIndex < bubbleCards.count || offset < text.length
 
             drawStatus(entry.status, bubbleX: bubbleX, bubbleWidth: bubbleWidth, isFromMe: entry.isFromMe)
             y += 6
         }
 
         beginPage()
-        drawHeader()
-
-        for entry in entries {
-            try cancellationCheck?()
-            try drawMessage(entry)
+        do {
+            defer {
+                endPage()
+                context.closePDF()
+            }
+            drawHeader()
+            for entry in entries {
+                try cancellationCheck?()
+                try drawMessage(entry)
+            }
         }
-
-        endPage()
-        context.closePDF()
+        try cancellationCheck?()
+        guard CGPDFDocument(outputURL as CFURL)?.numberOfPages == pageNumber else {
+            throw CocoaError(.fileWriteUnknown)
+        }
     }
 
     private static let pageBackgroundColor = NSColor(calibratedRed: 0.965, green: 0.965, blue: 0.976, alpha: 1).cgColor
