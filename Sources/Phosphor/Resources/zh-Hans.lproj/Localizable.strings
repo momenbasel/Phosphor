@@ -296,3 +296,36 @@
 /* About */
 "Free and open-source iOS device manager for macOS.\nBattery diagnostics, screen capture, location tools, and more." = "适用于 macOS 的免费开源 iOS 设备管理工具。\n提供电池诊断、屏幕录制、位置工具等功能。";
 "Built with pymobiledevice3 and SwiftUI" = "基于 pymobiledevice3 和 SwiftUI 构建";
+
+"From Device" = "从设备";
+"Grid" = "网格";
+"List" = "列表";
+"Choose Backup" = "选择备份";
+"Original Order" = "原始顺序";
+"Largest First" = "从大到小";
+"Smallest First" = "从小到大";
+"File Type" = "文件类型";
+"Name" = "名称";
+"Sort" = "排序";
+"Media Type" = "媒体类型";
+"Search filenames" = "搜索文件名";
+"Clear Search" = "清除搜索";
+"No matching media" = "没有匹配的媒体";
+"Try a different file name or media type." = "请尝试其他文件名或媒体类型。";
+"Unavailable" = "不可用";
+"Select All" = "全选";
+"Deselect All" = "取消全选";
+"%lld of %lld" = "%lld / %lld";
+"Extract All (%lld)" = "全部提取 (%lld)";
+"Extract Selected (%lld)" = "提取选中项 (%lld)";
+"Extract Results (%lld)" = "提取结果 (%lld)";
+"Extracted %lld of %lld files." = "已提取 %lld / %lld 个文件。";
+"Scan Again" = "重新扫描";
+"Could not load photos" = "无法载入照片";
+"Some folders could not be read." = "部分文件夹无法读取。";
+"Connect your device via USB or browse a local backup." = "通过 USB 连接设备或浏览本地备份。";
+"No photos or videos were found in this Camera Roll." = "此相机胶卷中没有照片或视频。";
+"Scanning Camera Roll from backup..." = "正在扫描备份中的相机胶卷…";
+"Scanning Camera Roll from device..." = "正在扫描设备上的相机胶卷…";
+"Open a backup for previews and file sizes. Device originals download only on extraction." = "打开备份即可查看预览和文件大小。仅在提取时下载设备原件。";
+"Create a backup first, or switch to 'From Device' to browse photos directly." = "请先创建备份，或切换至“从设备”直接浏览照片。";

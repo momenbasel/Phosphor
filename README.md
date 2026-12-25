@@ -92,11 +92,11 @@ Apple's Finder integration is all-or-nothing. Proprietary tools like iMazing cos
 - HTML export styled like native iMessage (blue/gray bubbles)
 
 ### Photos & Videos
-- Browse Camera Roll from backup without restoring
-- Filter by type: Photos, Videos, Screenshots
-- Grid and list view modes
-- Batch extract to any folder
-- Preserves original filenames and structure
+- Pick a backup directly in Photos or browse a connected device. Search filenames and filter by photos, videos or screenshots identified by filename.
+- Find large files by sorting on size where available, or sort by extension or name. Grid and list views share your selection.
+- Preview photos and videos from local backups and mounted devices. Unlocked encrypted backups preview images up to 32 MiB in memory. Encrypted videos and larger encrypted images use file icons.
+- Direct AFC listings show names and types. Phosphor downloads originals only when extracting and does not report unknown sizes as zero.
+- Extract the visible results or a selection to a folder. Existing files are kept, and a summary reports how many files were copied.
 
 ### Applications
 - List all installed apps on connected devices

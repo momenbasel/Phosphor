@@ -4,47 +4,8 @@ import Foundation
 @MainActor
 final class PhotoExtractor: ObservableObject {
 
-    @Published var mediaItems: [MediaItem] = []
-    @Published var isLoading = false
     @Published var extractionProgress: Double = 0
     @Published var lastError: String?
-
-    /// Load all media items from a backup's Camera Roll.
-    func loadMedia(from backupPath: String) async {
-        isLoading = true
-        lastError = nil
-
-        // Manifest.db parsing plus one stat per Camera Roll file used to run on
-        // the main actor; on a large backup that is minutes of beach ball (#90).
-        let loaded = await Task.detached(priority: .userInitiated) { () -> Result<[MediaItem], Error> in
-            do {
-                let manifest = try BackupManifest(backupPath: backupPath)
-                let photos = manifest.resolvingSizes(for: try manifest.cameraRollPhotos())
-                return .success(photos.map { entry in
-                    MediaItem(
-                        id: entry.id,
-                        filename: entry.fileName,
-                        relativePath: entry.relativePath,
-                        size: entry.size,
-                        domain: entry.domain,
-                        mediaType: MediaItem.mediaType(for: entry.fileName)
-                    )
-                })
-            } catch {
-                return .failure(error)
-            }
-        }.value
-
-        switch loaded {
-        case .success(let items):
-            mediaItems = items
-        case .failure(let error):
-            lastError = error.localizedDescription
-            mediaItems = []
-        }
-
-        isLoading = false
-    }
 
     /// Extract selected media items to a destination folder.
     func extractMedia(
@@ -54,9 +15,8 @@ final class PhotoExtractor: ObservableObject {
         preserveStructure: Bool = false
     ) async -> Int {
         extractionProgress = 0
+        lastError = nil
 
-        // Same reason as loadMedia: copying hundreds of files on the main actor
-        // froze the window and the progress bar it was meant to drive.
         let outcome = await Task.detached(priority: .userInitiated) { () -> Result<Int, Error> in
             await self.extractMediaOffMain(items: items, from: backupPath, to: destination, preserveStructure: preserveStructure)
         }.value
@@ -150,19 +110,5 @@ final class PhotoExtractor: ObservableObject {
         } catch {
             return .failure(error)
         }
-    }
-
-    /// Get summary stats for loaded media.
-    var stats: (photos: Int, videos: Int, totalSize: Int) {
-        let photos = mediaItems.filter { $0.mediaType == .photo || $0.mediaType == .screenshot }.count
-        let videos = mediaItems.filter { $0.mediaType == .video }.count
-        let size = mediaItems.reduce(0) { $0 + $1.size }
-        return (photos, videos, size)
-    }
-
-    /// Filter media by type.
-    func filtered(by type: MediaItem.MediaType?) -> [MediaItem] {
-        guard let type else { return mediaItems }
-        return mediaItems.filter { $0.mediaType == type }
     }
 }

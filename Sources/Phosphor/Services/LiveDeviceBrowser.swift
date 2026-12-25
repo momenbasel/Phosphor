@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 /// Browse device content LIVE without needing a backup.
 /// Primary: pymobiledevice3 AFC (no FUSE needed). Fallback: ifuse.
@@ -16,7 +17,7 @@ final class LiveDeviceBrowser: ObservableObject {
     private var usesAFC = false
     private var cachedDCIMFolders: [String] = []
 
-    struct LivePhoto: Identifiable, Hashable {
+    struct LivePhoto: Identifiable, Hashable, Sendable {
         let id: String
         let name: String
         let path: String
@@ -68,9 +69,14 @@ final class LiveDeviceBrowser: ObservableObject {
         }
 
         // Optional legacy fallback: ifuse mount
-        let tmpDir = NSTemporaryDirectory() + "phosphor-live-\(udid.prefix(8))"
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("phosphor-live-\(UUID().uuidString)").path
         let fm = FileManager.default
-        try? fm.createDirectory(atPath: tmpDir, withIntermediateDirectories: true)
+        do {
+            try fm.createDirectory(atPath: tmpDir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
 
         let ifuseResult = await Shell.runAsync("ifuse", arguments: ["-u", udid, tmpDir])
         if ifuseResult.succeeded {
@@ -80,14 +86,19 @@ final class LiveDeviceBrowser: ObservableObject {
             return true
         }
 
+        _ = Darwin.rmdir(tmpDir)
         lastError = "Could not access device. Install pymobiledevice3: pipx install pymobiledevice3"
         return false
     }
 
     func unmount() async {
         if let mount = mountPath, !usesAFC {
-            let _ = await Shell.runAsync("umount", arguments: [mount])
-            try? FileManager.default.removeItem(atPath: mount)
+            let result = await Shell.runAsync("umount", arguments: [mount])
+            guard result.succeeded else {
+                lastError = result.stderr
+                return
+            }
+            _ = Darwin.rmdir(mount)
         }
         mountPath = nil
         deviceUDID = nil
@@ -103,6 +114,7 @@ final class LiveDeviceBrowser: ObservableObject {
     /// Scan and selectively pull photos from device.
     func scanPhotos() async {
         isLoading = true
+        lastError = nil
         photos = []
 
         if usesAFC {
@@ -127,12 +139,17 @@ final class LiveDeviceBrowser: ObservableObject {
         var found: [LivePhoto] = []
 
         for subfolder in dcimContents {
-            guard !subfolder.isEmpty else { continue }
+            guard !Task.isCancelled else { return }
+            guard !subfolder.isEmpty, subfolder != ".", subfolder != "..", !subfolder.contains("/") else { continue }
 
             // Just list files - don't download them yet
-            let files = await PyMobileDevice.afcList(path: "/DCIM/\(subfolder)", udid: udid)
+            let listing = await PyMobileDevice.afcListRaw(path: "/DCIM/\(subfolder)", udid: udid)
+            guard listing.succeeded else {
+                lastError = String(localized: "Some folders could not be read.")
+                continue
+            }
 
-            for file in files {
+            for file in listing.entries where !file.contains("/") {
                 let ext = (file as NSString).pathExtension.lowercased()
                 guard photoExtensions.contains(ext) else { continue }
 
@@ -146,8 +163,9 @@ final class LiveDeviceBrowser: ObservableObject {
             }
         }
 
-        photos = found
-        photoCount = found.count
+        var seen = Set<String>()
+        photos = found.filter { seen.insert($0.id).inserted }
+        photoCount = photos.count
     }
 
     /// Pull a single photo from device to local temp for viewing/export.
@@ -168,51 +186,50 @@ final class LiveDeviceBrowser: ObservableObject {
     private func scanPhotosViaMount() async {
         guard let mount = mountPath else { return }
 
-        let dcimPath = (mount as NSString).appendingPathComponent("DCIM")
-        let fm = FileManager.default
-
-        guard fm.fileExists(atPath: dcimPath) else {
-            lastError = "DCIM folder not found on device"
+        do {
+            photos = try await Self.mountedPhotos(at: mount)
+            photoCount = photos.count
+        } catch is CancellationError {
             return
+        } catch {
+            lastError = error.localizedDescription
         }
+    }
 
-        let photoExtensions = Set(["jpg", "jpeg", "heic", "heif", "png", "gif", "webp",
-                                    "mov", "mp4", "m4v", "3gp"])
+    nonisolated private static func mountedPhotos(at mount: String) async throws -> [LivePhoto] {
+        let root = URL(fileURLWithPath: mount, isDirectory: true).appendingPathComponent("DCIM")
+        let fm = FileManager.default
+        let directories = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         var found: [LivePhoto] = []
-
-        if let subfolders = try? fm.contentsOfDirectory(atPath: dcimPath) {
-            for subfolder in subfolders.sorted() {
-                let subPath = (dcimPath as NSString).appendingPathComponent(subfolder)
-                var isDir: ObjCBool = false
-                guard fm.fileExists(atPath: subPath, isDirectory: &isDir), isDir.boolValue else { continue }
-
-                if let files = try? fm.contentsOfDirectory(atPath: subPath) {
-                    for file in files {
-                        let ext = (file as NSString).pathExtension.lowercased()
-                        guard photoExtensions.contains(ext) else { continue }
-
-                        let fullPath = (subPath as NSString).appendingPathComponent(file)
-                        let attrs = try? fm.attributesOfItem(atPath: fullPath)
-                        let size = (attrs?[.size] as? UInt64) ?? 0
-                        let modified = attrs?[.modificationDate] as? Date
-                        let isVideo = ["mov", "mp4", "m4v", "3gp"].contains(ext)
-
-                        found.append(LivePhoto(
-                            id: fullPath, name: file, path: fullPath,
-                            size: size, modified: modified, isVideo: isVideo
-                        ))
-                    }
-                }
+        for directory in directories {
+            try Task.checkCancellation()
+            let flags = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard flags.isDirectory == true, flags.isSymbolicLink != true else { continue }
+            let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+            let files = try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys))
+            for file in files {
+                try Task.checkCancellation()
+                let type = MediaItem.mediaType(for: file.lastPathComponent)
+                guard type != .unknown else { continue }
+                let values = try file.resourceValues(forKeys: keys)
+                guard values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+                found.append(LivePhoto(
+                    id: file.path, name: file.lastPathComponent, path: file.path,
+                    size: UInt64(clamping: values.fileSize ?? 0),
+                    modified: values.contentModificationDate, isVideo: type == .video
+                ))
             }
         }
-
-        photos = found.sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
+        return found.sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
     }
 
     // MARK: - Export
 
     private func uniqueLocalName(for photo: LivePhoto) -> String {
-        let stem = photo.path
+        let path = mountPath.map { mount in
+            photo.path.hasPrefix(mount + "/") ? String(photo.path.dropFirst(mount.count)) : photo.path
+        } ?? photo.path
+        let stem = path
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             .replacingOccurrences(of: "/", with: "_")
         return stem.isEmpty ? photo.name : stem
@@ -235,13 +252,23 @@ final class LiveDeviceBrowser: ObservableObject {
         }
     }
 
-    func exportPhotos(_ selectedPhotos: [LivePhoto], to directory: String) async -> Int {
-        let fm = FileManager.default
-        try? fm.createDirectory(atPath: directory, withIntermediateDirectories: true)
+    func exportPhotos(_ selectedPhotos: [LivePhoto], to directory: String, progress: (Double) -> Void) async -> Int {
+        let root = URL(fileURLWithPath: directory, isDirectory: true)
         var count = 0
-        for photo in selectedPhotos {
-            let dest = (directory as NSString).appendingPathComponent(uniqueLocalName(for: photo))
-            do { try await exportPhoto(photo, to: dest); count += 1 } catch { continue }
+        lastError = nil
+        for (index, photo) in selectedPhotos.enumerated() {
+            do {
+                let reservation = try FlatPhotoExportReservation.reserve(
+                    filename: uniqueLocalName(for: photo), stableID: photo.name, root: root
+                )
+                defer { reservation.discard() }
+                try await exportPhoto(photo, to: reservation.stagingURL.path)
+                try reservation.publish()
+                count += 1
+            } catch {
+                lastError = error.localizedDescription
+            }
+            progress(Double(index + 1) / Double(selectedPhotos.count))
         }
         return count
     }

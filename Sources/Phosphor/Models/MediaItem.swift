@@ -8,6 +8,7 @@ struct MediaItem: Identifiable, Hashable, Sendable {
     let size: Int
     let domain: String
     let mediaType: MediaType
+    var modified: Date? = nil
 
     enum MediaType: String, Hashable {
         case photo
@@ -43,7 +44,7 @@ struct MediaItem: Identifiable, Hashable, Sendable {
                 return .screenshot
             }
             return .photo
-        case "mov", "mp4", "m4v", "avi":
+        case "mov", "mp4", "m4v", "avi", "3gp":
             return .video
         default:
             return .unknown
