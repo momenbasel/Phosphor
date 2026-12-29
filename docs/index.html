@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Phosphor - Free iOS Device Manager for macOS</title>
 <meta name="description" content="Back up your iPhone, browse your files, and export messages and photos on your Mac. Phosphor is a free, open-source iOS device manager for macOS 14 or later.">
+<meta name="robots" content="max-image-preview:large">
 <link rel="canonical" href="https://www.moamenbasel.com/Phosphor/">
 <meta property="og:title" content="Phosphor - Your iPhone, on your terms">
 <meta property="og:description" content="Local backups, message exports, photos, and device tools. Free and open source for macOS 14 or later.">
@@ -18,12 +19,13 @@
 <meta name="twitter:title" content="Phosphor - Free iOS Device Manager for macOS">
 <meta name="twitter:description" content="Local backups, message exports, photos, and device tools. Free and open source for macOS 14 or later.">
 <meta name="twitter:image" content="https://www.moamenbasel.com/Phosphor/og-image.png">
+<meta name="twitter:image:alt" content="Phosphor, free and open-source iOS device manager for macOS">
 <meta name="theme-color" content="#121219">
 <link rel="icon" type="image/svg+xml" href="app-icon.svg">
 <link rel="stylesheet" href="site.css">
 <script src="site.js" defer></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Phosphor","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14.0 or later","url":"https://www.moamenbasel.com/Phosphor/","downloadUrl":"https://github.com/momenbasel/Phosphor/releases/latest","softwareVersion":"1.5.0","license":"https://github.com/momenbasel/Phosphor/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Phosphor","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14.0 or later","url":"https://www.moamenbasel.com/Phosphor/","author":{"@type":"Person","@id":"https://www.moamenbasel.com/#person","name":"Moamen Basel","url":"https://www.moamenbasel.com/"},"screenshot":"https://www.moamenbasel.com/Phosphor/home-screen.png","downloadUrl":"https://github.com/momenbasel/Phosphor/releases/latest/download/Phosphor.dmg","softwareVersion":"1.5.0","license":"https://github.com/momenbasel/Phosphor/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
 </head>
 <body>
@@ -52,7 +54,13 @@
     </div>
   </div>
   <figure class="product-preview">
-    <a href="home-screen.png" aria-label="View full-size screenshot of Phosphor's Home Screen browser"><img src="home-screen.png" width="1624" height="1061" alt="Phosphor's native Mac interface browsing an iPhone Home Screen saved in a local backup" fetchpriority="high"></a>
+    <a href="home-screen.png" aria-label="View full-size screenshot of Phosphor's Home Screen browser">
+      <picture>
+        <source type="image/webp" srcset="home-screen-780.webp 780w, home-screen-1152.webp 1152w, home-screen-1624.webp 1624w"
+          sizes="(max-width: 420px) calc(100vw - 32px), (max-width: 767px) min(650px, 100vw - 40px), (max-width: 960px) calc(60vw - 55px), min(680px, 60vw - 67px)">
+        <img src="home-screen.png" width="1624" height="1061" alt="Phosphor's native Mac interface browsing an iPhone Home Screen saved in a local backup" fetchpriority="high">
+      </picture>
+    </a>
     <figcaption>Home Screen browser. <a href="https://github.com/momenbasel/Phosphor/pull/55">Screenshot by shinycake</a>.</figcaption>
   </figure>
 </section>
@@ -106,6 +114,6 @@ pipx install pymobiledevice3</code></pre><button type="button" class="copy-butto
   <details><summary>Where can I get help or contribute?</summary><p>Read the <a href="https://github.com/momenbasel/Phosphor#readme">documentation</a>, <a href="https://github.com/momenbasel/Phosphor/issues">report a problem</a>, or follow the <a href="https://github.com/momenbasel/Phosphor/blob/main/CONTRIBUTING.md">contribution guide</a>. Phosphor is released under the MIT license.</p></details>
 </section>
 </main>
-<footer><div class="container footer-inner"><p>Phosphor. Built by <a href="https://github.com/momenbasel">Moamen Basel</a> and contributors.</p><div><a href="https://github.com/momenbasel/Phosphor">GitHub</a><a href="https://github.com/momenbasel/Phosphor/blob/main/LICENSE">MIT license</a><a href="https://www.moamenbasel.com/PureMac/">PureMac</a><a href="https://www.moamenbasel.com/purefence/">PureFence</a><a href="https://www.moamenbasel.com/pesty/">Pesty</a></div></div></footer>
+<footer><div class="container footer-inner"><p>Phosphor. Built by <a href="https://www.moamenbasel.com/">Moamen Basel</a> and contributors.</p><div><a href="https://github.com/momenbasel/Phosphor">GitHub</a><a href="https://github.com/momenbasel/Phosphor/blob/main/LICENSE">MIT license</a><a href="https://www.moamenbasel.com/PureMac/">PureMac</a><a href="https://www.moamenbasel.com/purefence/">PureFence</a><a href="https://www.moamenbasel.com/pesty/">Pesty</a></div></div></footer>
 </body>
 </html>
