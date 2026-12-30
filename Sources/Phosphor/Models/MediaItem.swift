@@ -96,16 +96,6 @@ struct CallLogEntry: Identifiable, Hashable {
     }
 }
 
-/// Represents a voice memo.
-struct VoiceMemo: Identifiable, Hashable {
-    let id: String
-    let filename: String
-    let date: Date?
-    let duration: TimeInterval?
-    let size: Int
-    let relativePath: String
-}
-
 /// Represents a note from Apple Notes.
 struct NoteEntry: Identifiable, Hashable {
     let id: Int

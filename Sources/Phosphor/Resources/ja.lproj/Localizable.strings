@@ -14,6 +14,10 @@
 "Safari" = "Safari";
 "Health" = "ヘルスケア";
 "Music" = "ミュージック";
+"Voice Memos" = "ボイスメモ";
+"No Voice Memos Found" = "ボイスメモが見つかりません";
+"Select a backup to export its voice memos." = "バックアップを選択してボイスメモを書き出します。";
+"Loading voice memos..." = "ボイスメモを読み込み中...";
 "File System" = "ファイルシステム";
 "Diagnostics" = "診断";
 "Apple Watch" = "Apple Watch";

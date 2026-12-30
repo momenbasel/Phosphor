@@ -93,6 +93,12 @@ Apple's Finder integration is all-or-nothing. Proprietary tools like iMazing cos
 - Export all conversations at once
 - HTML export styled like native iMessage (blue/gray bubbles)
 
+### Voice Memos
+- Export recordings from a backup, one at a time or all at once, with their titles and dates
+- Export straight from a connected iPhone without saving a backup (pymobiledevice3 10 or later). iOS still sends a complete backup, so it takes as long as one, but only recordings are stored and the Mac does not need room for the rest
+- Original audio is copied without re-encoding
+- Recordings stored only in iCloud are not part of a backup and are reported as missing
+
 ### Photos & Videos
 - Pick a backup directly in Photos or browse a connected device. Search filenames and filter by photos, videos or screenshots identified by filename.
 - Find large files by sorting on size where available, or sort by extension or name. Grid and list views share your selection.

@@ -18,6 +18,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case safari
     case health
     case music
+    case voiceMemos
     case watch
     case contacts
     case calendar
@@ -48,6 +49,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .safari: return "Safari"
         case .health: return "Health"
         case .music: return "Music"
+        case .voiceMemos: return "Voice Memos"
         case .watch: return "Apple Watch"
         case .contacts: return "Contacts"
         case .calendar: return "Calendar"
@@ -78,6 +80,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .safari: return "safari"
         case .health: return "heart.fill"
         case .music: return "music.note.list"
+        case .voiceMemos: return "waveform"
         case .watch: return "applewatch"
         case .contacts: return "person.crop.circle"
         case .calendar: return "calendar"
@@ -94,7 +97,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         switch self {
         case .devices, .readiness: return .device
         case .backups, .backupBrowser, .timeMachine, .homeScreen: return .backups
-        case .unifiedSearch, .messages, .whatsapp, .photos, .apps, .notes, .callLog, .safari, .health, .music, .watch, .contacts, .calendar: return .data
+        case .unifiedSearch, .messages, .whatsapp, .photos, .apps, .notes, .callLog, .safari, .health, .music, .voiceMemos, .watch, .contacts, .calendar: return .data
         case .clone, .files, .diagnostics, .battery, .screenCapture, .location: return .tools
         }
     }
@@ -152,6 +155,7 @@ struct SidebarView: View {
                 sidebarRow(.safari)
                 sidebarRow(.health)
                 sidebarRow(.music)
+                sidebarRow(.voiceMemos)
                 sidebarRow(.watch)
                 sidebarRow(.contacts)
                 sidebarRow(.calendar)

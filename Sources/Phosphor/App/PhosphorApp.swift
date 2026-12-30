@@ -47,6 +47,7 @@ struct PhosphorApp: App {
     @StateObject private var unifiedSearchVM = UnifiedSearchViewModel()
     @StateObject private var messageVM = MessageViewModel()
     @StateObject private var whatsAppVM = WhatsAppViewModel()
+    @StateObject private var voiceMemosVM = VoiceMemosViewModel()
     @StateObject private var scheduler = BackupScheduler()
     @StateObject private var updateController = UpdateViewModel()
     @AppStorage("phosphor.hasCompletedOnboarding") private var hasCompletedOnboarding = false
@@ -68,6 +69,7 @@ struct PhosphorApp: App {
                 .environmentObject(updateController)
                 .environmentObject(messageVM)
                 .environmentObject(whatsAppVM)
+                .environmentObject(voiceMemosVM)
                 .frame(minWidth: 960, minHeight: 640)
                 .onAppear {
                     // Register scheduled/background ownership before the delayed
