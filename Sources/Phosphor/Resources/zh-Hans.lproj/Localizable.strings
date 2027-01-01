@@ -39,6 +39,10 @@
 "Safari" = "Safari";
 "Health" = "健康";
 "Music" = "音乐";
+"Voice Memos" = "语音备忘录";
+"No Voice Memos Found" = "未找到语音备忘录";
+"Select a backup to export its voice memos." = "选择一个备份以导出其中的语音备忘录。";
+"Loading voice memos..." = "正在加载语音备忘录...";
 "Music & Ringtones" = "音乐与铃声";
 "Apple Watch" = "Apple Watch";
 "Contacts" = "通讯录";

@@ -56,6 +56,7 @@ extension SidebarSection {
         case .safari: return .blue
         case .health: return Color(red: 1.0, green: 0.18, blue: 0.33) // #FF2D55
         case .music: return Color(red: 0.99, green: 0.24, blue: 0.35) // #FC3C58
+        case .voiceMemos: return .red
         case .watch: return .gray
         case .contacts: return .blue
         case .calendar: return .red

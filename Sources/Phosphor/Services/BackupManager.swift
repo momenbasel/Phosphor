@@ -161,6 +161,9 @@ final class BackupManager: ObservableObject {
         if lower.contains("zero-length") || lower.contains("cannot parse a null") || lower.contains("mberrordomain/205") || lower.contains("error reading backup properties") {
             return ("The existing backup metadata appears incomplete or corrupt. Delete the incomplete backup or choose a fresh local backup folder, then run a full backup with the device unlocked.", .deleteIncompleteAndRunFull)
         }
+        if lower.contains("mberrordomain/105") || lower.contains("device refused the backup: it needs more than") {
+            return ("This Mac does not have enough free disk space. iOS requires room for a complete backup.", .retry)
+        }
         if lower.contains("timed out") {
             return ("The backup stopped producing output and was terminated. Check the cable, keep the device unlocked and awake, then try again.", .retry)
         }
@@ -727,6 +730,7 @@ final class BackupManager: ObservableObject {
         directory: String,
         full: Bool,
         preferNetwork: Bool,
+        onlyRegex: String? = nil,
         operationID: UUID,
         onProgress: @escaping (String) -> Void
     ) async -> Bool {
@@ -754,6 +758,8 @@ final class BackupManager: ObservableObject {
                 udid: udid,
                 full: full,
                 preferNetwork: preferNetwork,
+                onlyRegex: onlyRegex,
+                ignoringDeviceSpaceCheck: onlyRegex != nil,
                 timeout: Self.streamingBackupTimeout,
                 onOutput: { [weak self] output in
                     let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1107,6 +1113,50 @@ final class BackupManager: ObservableObject {
         await withCheckedContinuation { continuation in
             applicationTerminationWaiters.append(continuation)
         }
+    }
+
+    // MARK: - Filtered Backup
+
+    /// Write a backup that keeps only files whose device path matches
+    /// `onlyRegex`. iOS still sends everything, so this saves disk space but not
+    /// time. iOS is not told the real free space (see `FilteredBackupLauncher`),
+    /// so the caller has to stop the backup when the disk runs low. The result is
+    /// for reading data and must never be restored, so callers pass a temporary
+    /// directory rather than the user's backup folder.
+    /// There is no idevicebackup2 fallback because it cannot filter.
+    func createFilteredBackup(
+        udid: String,
+        directory: String,
+        onlyRegex: String,
+        onPercent: @escaping (Double) -> Void
+    ) async -> Bool {
+        guard let operationID = beginCancellableOperation(udid: udid) else { return false }
+        isCreatingBackup = true
+        backupPercent = 0
+        lastError = nil
+
+        let succeeded = await createBackupViaPymobiledevice(
+            udid: udid,
+            directory: directory,
+            full: true,
+            preferNetwork: false,
+            onlyRegex: onlyRegex,
+            operationID: operationID,
+            onProgress: { [weak self] _ in
+                if let self { onPercent(self.backupPercent) }
+            }
+        )
+        if operationWasCancelled(operationID) {
+            markOperationCancelled(operationID)
+            return false
+        }
+        guard succeeded, Self.backupMetadataHealth(for: udid, in: directory) == .complete else {
+            let stderr = pymobiledeviceStderrTail.joined(separator: "\n")
+            failWithoutFallback(operationID: operationID, udid: udid, backupRoot: directory, primary: "Backup failed.", stderr: stderr)
+            return false
+        }
+        finishOperation(operationID)
+        return true
     }
 
     // MARK: - Backup Browsing

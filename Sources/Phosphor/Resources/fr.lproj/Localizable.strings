@@ -14,6 +14,10 @@
 "Safari" = "Safari";
 "Health" = "Sante";
 "Music" = "Musique";
+"Voice Memos" = "Dictaphone";
+"No Voice Memos Found" = "Aucun mémo vocal trouvé";
+"Select a backup to export its voice memos." = "Sélectionnez une sauvegarde pour exporter ses mémos vocaux.";
+"Loading voice memos..." = "Chargement des mémos vocaux...";
 "File System" = "Systeme de fichiers";
 "Diagnostics" = "Diagnostics";
 "Apple Watch" = "Apple Watch";

@@ -119,8 +119,17 @@ enum PyMobileDevice {
     }
 
     /// Build command and arguments for running pymobiledevice3.
-    private static func buildCommand(subcommands: [String]) -> (cmd: String, args: [String])? {
+    private static func buildCommand(
+        subcommands: [String],
+        ignoringDeviceSpaceCheck: Bool = false
+    ) -> (cmd: String, args: [String])? {
         guard let binary = findBinary() else { return nil }
+        if ignoringDeviceSpaceCheck {
+            guard let python = isDirectBinary(binary)
+                ? FilteredBackupLauncher.interpreter(ofScript: binary)
+                : binary else { return nil }
+            return (cmd: python, args: ["-c", FilteredBackupLauncher.script] + subcommands)
+        }
         if isDirectBinary(binary) {
             return (cmd: binary, args: subcommands)
         } else {
@@ -175,12 +184,16 @@ enum PyMobileDevice {
     @discardableResult
     static func runStreaming(
         _ subcommands: [String],
+        ignoringDeviceSpaceCheck: Bool = false,
         timeout: TimeInterval? = nil,
         onOutput: @escaping (String) -> Void,
         onError: @escaping (String) -> Void = { _ in },
         completion: @escaping (Int32) -> Void
     ) -> Shell.ManagedProcess? {
-        guard let cmd = buildCommand(subcommands: subcommands) else {
+        guard let cmd = buildCommand(
+            subcommands: subcommands,
+            ignoringDeviceSpaceCheck: ignoringDeviceSpaceCheck
+        ) else {
             onError("pymobiledevice3 not found")
             completion(-1)
             return nil
@@ -794,6 +807,8 @@ enum PyMobileDevice {
         udid: String? = nil,
         full: Bool = true,
         preferNetwork: Bool = false,
+        onlyRegex: String? = nil,
+        ignoringDeviceSpaceCheck: Bool = false,
         timeout: TimeInterval? = 6 * 60 * 60,
         onOutput: @escaping (String) -> Void,
         onError: @escaping (String) -> Void = { _ in },
@@ -806,10 +821,41 @@ enum PyMobileDevice {
         // Process runner. For Wi-Fi backups, let the libimobiledevice fallback
         // use `idevicebackup2 -n` instead of invoking an interactive CLI path.
         _ = preferNetwork
+        if let onlyRegex { args += ["--only-regex", onlyRegex] }
         if let udid { args += ["--udid", udid] }
         args.append(directory)
 
-        return runStreaming(args, timeout: timeout, onOutput: onOutput, onError: onError, completion: completion)
+        return runStreaming(
+            args,
+            ignoringDeviceSpaceCheck: ignoringDeviceSpaceCheck,
+            timeout: timeout,
+            onOutput: onOutput,
+            onError: onError,
+            completion: completion
+        )
+    }
+
+    /// Why a filtered backup cannot run, or nil when it can. Runs the exact
+    /// command such a backup uses, so problems show up before the transfer.
+    static func filteredBackupProblem() async -> String? {
+        guard let binary = findBinary() else {
+            return "pymobiledevice3 is not installed. Run: pipx install pymobiledevice3"
+        }
+        guard let cmd = buildCommand(
+            subcommands: ["backup2", "backup", "--help"],
+            ignoringDeviceSpaceCheck: true
+        ) else {
+            return "Phosphor could not find the Python that runs \(binary)."
+        }
+        let result = await Shell.runAsync(cmd.cmd, arguments: cmd.args, timeout: 90)
+        guard result.succeeded else {
+            let details = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines).suffix(600)
+            return "pymobiledevice3 could not be started.\n\(cmd.cmd)\n\n\(details)"
+        }
+        guard result.stdout.contains("--only-regex") else {
+            return "This pymobiledevice3 cannot keep only selected files. Run: pipx upgrade pymobiledevice3\n\(binary)"
+        }
+        return nil
     }
 
     /// Restore a backup.

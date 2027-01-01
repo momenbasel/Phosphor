@@ -14,6 +14,10 @@
 "Safari" = "سفاري";
 "Health" = "الصحة";
 "Music" = "الموسيقى";
+"Voice Memos" = "المذكرات الصوتية";
+"No Voice Memos Found" = "لم يتم العثور على مذكرات صوتية";
+"Select a backup to export its voice memos." = "اختر نسخة احتياطية لتصدير مذكراتها الصوتية.";
+"Loading voice memos..." = "جارٍ تحميل المذكرات الصوتية...";
 "File System" = "نظام الملفات";
 "Diagnostics" = "التشخيصات";
 "Apple Watch" = "ساعة ابل";

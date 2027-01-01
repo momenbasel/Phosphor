@@ -14,6 +14,10 @@
 "Safari" = "Safari";
 "Health" = "Sveikata";
 "Music" = "Muzika";
+"Voice Memos" = "Balso įrašai";
+"No Voice Memos Found" = "Balso įrašų nerasta";
+"Select a backup to export its voice memos." = "Pasirinkite atsarginę kopiją, kad eksportuotumėte jos balso įrašus.";
+"Loading voice memos..." = "Įkeliami balso įrašai...";
 "File System" = "Failų sistema";
 "Diagnostics" = "Diagnostika";
 "Apple Watch" = "Apple Watch";

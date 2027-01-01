@@ -192,6 +192,8 @@ struct ContentView: View {
             HealthView()
         case .music:
             MusicView()
+        case .voiceMemos:
+            VoiceMemosView()
         case .watch:
             AppleWatchView()
         case .contacts:

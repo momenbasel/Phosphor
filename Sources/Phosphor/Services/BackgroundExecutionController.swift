@@ -57,8 +57,22 @@ final class BackgroundExecutionController: NSObject {
     func terminateWhenIdleIfWindowless() {
         guard !scheduledWorkEnabled,
               !ApplicationTerminationCoordinator.shared.hasActiveOperations,
-              !NSApp.windows.contains(where: { $0.isVisible && !$0.isMiniaturized }) else { return }
+              !hasWindow else { return }
         NSApp.terminate(nil)
+    }
+
+    /// A minimized window or a hidden app is still in use; only a closed window
+    /// means the user is done.
+    private var hasWindow: Bool {
+        NSApp.isHidden || NSApp.windows.contains { $0.isMiniaturized || ($0.isVisible && $0.canBecomeMain) }
+    }
+
+    /// Reopen the window when background work needs an answer or has a result.
+    func showWindowIfClosed() async {
+        guard !hasWindow else { return }
+        showMainWindow()
+        // SwiftUI creates the window asynchronously.
+        try? await Task.sleep(for: .seconds(1))
     }
 
     private func refreshStatusItem() {

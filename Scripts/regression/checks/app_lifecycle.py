@@ -28,6 +28,9 @@ def test_background_execution_has_reachable_reopen_and_idle_exit_policy(root: Pa
     assert "Open Phosphor" in src and "Quit Phosphor" in src, "background mode needs reachable reopen and quit actions"
     assert "func showMainWindow()" in src, "the status item and Dock reopen path need a shared window opener"
     assert "terminateWhenIdleIfWindowless" in src, "manual-backup keep-alive must exit after work ends when no schedule is enabled"
+    assert "NSApp.isHidden ||" in src and "$0.isMiniaturized || ($0.isVisible" in src, (
+        "minimizing or hiding Phosphor must not make it quit when a backup ends"
+    )
     assert "applicationShouldHandleReopen" in app and "showMainWindow()" in app, "Dock reopen must restore a window"
     assert app.index("scheduler.startMonitoring()") < app.index("Task.sleep(for: .milliseconds(750))"), (
         "scheduled keep-alive must be registered before delayed foreground discovery"
